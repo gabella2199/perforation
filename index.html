@@ -92,6 +92,8 @@ button.pri{background:var(--accent);color:var(--accent-fg);border-color:var(--ac
     <label>Длина щели l, мм<input id="sl" type="number" min="3" value="30"></label>
     <label>Ширина реза b, мм<input id="sb" type="number" min="0.5" step="0.1" value="2.5"></label>
     <label class="w">Щели во впадинах<select id="nv"><option value="1">в каждой впадине</option><option value="2">через одну (каждая 2-я)</option><option value="3">каждая 3-я</option><option value="4">каждая 4-я</option><option value="5">каждая 5-я</option></select></label>
+    <label class="w">Расположение<select id="stagGf"><option value="0">По линиям</option><option value="1">Шахматное</option></select></label>
+    <div class="hint">Шахматное: соседние ряды чередуются по впадинам. Выбор «каждая N-я» задаёт шаг N впадин между группами; шаг одного ряда — 2N впадин.</div>
   </fieldset>
 
   <fieldset><legend>Длина и количество</legend>
@@ -131,7 +133,7 @@ button.pri{background:var(--accent);color:var(--accent-fg);border-color:var(--ac
 
 <script>
 const $=id=>document.getElementById(id);
-const IDS=['alpha','cust_ang','mat','D','e','d','p','stag','OD','ID','sn','t','sl','sb','nv','L','qty','a1','a2','org','cust','obj','spec','app','dev','chk','notes'];
+const IDS=['alpha','cust_ang','mat','D','e','d','p','stag','OD','ID','sn','t','sl','sb','nv','stagGf','L','qty','a1','a2','org','cust','obj','spec','app','dev','chk','notes'];
 const TT={
  sm:`1. Отверстия выполнить сверлением, кромки без заусенцев, стружку из трубы удалить.
 2. Отклонения: шаг вдоль оси ±2 мм, угловое положение ±3°, Ø отверстия ±0,5 мм.
@@ -169,12 +171,14 @@ $('types').innerHTML=TYPES.map(([v,n],i)=>{
 let notesDirty=false;
 function P(){const g=k=>$(k).value,n=k=>Number(String(g(k)).trim().replace(',','.'));
  const mode=$('mGf').checked?'gf':'sm';const type=document.querySelector('input[name=type]:checked').value;
- return{mode,type,alpha:n('alpha'),custom:g('cust_ang'),mat:g('mat'),D:n('D'),e:n('e'),d:n('d'),p:n('p'),stag:g('stag')==='1',
+ return{mode,type,alpha:n('alpha'),custom:g('cust_ang'),mat:g('mat'),D:n('D'),e:n('e'),d:n('d'),p:n('p'),stag:g(mode==='gf'?'stagGf':'stag')==='1',
   OD:n('OD'),ID:n('ID'),sn:g('sn'),t:n('t'),sl:n('sl'),sb:n('sb'),nv:n('nv'),
   L:n('L'),qty:n('qty'),a1:n('a1'),a2:n('a2'),
   org:g('org'),cust:g('cust'),obj:g('obj'),spec:g('spec'),app:g('app'),dev:g('dev'),chk:g('chk'),date:g('date'),notes:g('notes')}}
 
 /* ---------- геометрия и расчёт ---------- */
+const gfStride=p=>p.nv*(p.stag?2:1);
+const gfPhase=(p,j)=>p.stag&&j%2?p.nv:0;
 function G(p){
  const gf=p.mode==='gf';
  const ang=angles(p.type,p.alpha,p.custom).map(norm);
@@ -184,7 +188,7 @@ function G(p){
    lines=uniq.map((a,j)=>{const sh=p.stag&&j%2?p.p/2:0;const zs=[];for(let z=p.a1+sh;z<=zEnd+1e-6;z+=p.p)zs.push(z);return{a,zs}});
  }else{
    const v=[];for(let k=1;k*p.t<=p.L-p.t/2;k++){const z=k*p.t;if(z>=p.a1-1e-6&&z<=zEnd+1e-6)v.push(z)}
-   const zs=v.filter((_,i)=>i%p.nv===0);lines=uniq.map(a=>({a,zs}));
+   lines=uniq.map((a,j)=>({a,zs:v.filter((_,i)=>i%gfStride(p)===gfPhase(p,j))}));
  }
  const Dn=gf?p.OD:p.D;
  const hl=gf?p.sb:p.d, hv=gf?p.sl:p.d;            // размер вдоль оси / по окружности
@@ -216,7 +220,7 @@ function validate(p){
  if(p.d>=p.p)fail(['d','p'],'Отверстия одного ряда касаются или пересекаются: увеличь шаг.');
  }else{
  if(p.ID>=p.OD)fail(['ID','OD'],'Внутренний диаметр должен быть меньше наружного.');
- if(p.sb>=p.t*p.nv)fail(['sb','t'],'Ширина реза должна быть меньше шага между щелями.');
+ if(p.sb>=p.t*gfStride(p))fail(['sb','t'],'Ширина реза должна быть меньше шага между щелями.');
  }
  if(p.type==='c'){
  const tokens=p.custom.trim().split(/[;,\s]+/);
@@ -230,12 +234,12 @@ function validate(p){
  for(let i=0;i<aa.length;i++)for(let j=i+1;j<aa.length;j++){
  let da=Math.abs(aa[i]-aa[j]);da=Math.min(da,360-da)*Math.PI/180;
  const circum=p.mode==='gf'?radius*da:2*radius*Math.sin(da/2);
- const dz=p.mode==='sm'&&p.stag&&(i%2!==j%2)?p.p/2:0;
- if((p.mode==='gf'&&circum<=width)||(p.mode==='sm'&&Math.hypot(circum,dz)<=width))fail([p.mode==='gf'?'sl':'d',...(p.type==='c'?['cust_ang']:[])],'Отверстия соседних рядов касаются или пересекаются. Проверь углы и размеры.');
+ const dz=p.stag&&(i%2!==j%2)?(p.mode==='gf'?p.nv*p.t:p.p/2):0;
+ if((p.mode==='gf'&&circum<=width&&dz<p.sb)||(p.mode==='sm'&&Math.hypot(circum,dz)<=width))fail([p.mode==='gf'?'sl':'d',...(p.type==='c'?['cust_ang']:[])],'Отверстия соседних рядов касаются или пересекаются. Проверь углы и размеры.');
  }
  const half=p.mode==='gf'?p.sb/2:p.d/2;
  if(p.mode==='sm'&&p.a1<half)fail(['a1'],'Первое отверстие выходит за левый торец трубы.');
- const step=p.mode==='gf'?p.t*p.nv:p.p;
+ const step=p.mode==='gf'?p.t*gfStride(p):p.p;
  if(p.L/step*aa.length>20000)fail(['L',p.mode==='gf'?'t':'p'],'Слишком много отверстий для отображения: увеличь шаг или уменьши длину.');
  return [...new Set(errors)];
 }
@@ -271,7 +275,7 @@ function draw(){
  <rect width="1188" height="840" fill="#fff"/><rect x="80" y="20" width="1088" height="800" class="tk"/>`);
 
  /* ===== Вид сбоку ===== */
- const W=440,x0=170,cy=172,Ro=g.Dn/2,stp=g.gf?p.t*p.nv:p.p;
+ const W=440,x0=170,cy=172,Ro=g.Dn/2,stp=g.gf?p.t*gfStride(p):p.p;
  const s=Math.max(50/g.Dn,Math.min(120/g.Dn,4,(W-34)/2/(Math.max(p.a1,p.a2)+3.6*stp)));
  const full=p.L*s<=W;const gap=34,half=(W-gap)/2,zv=half/s;
  const X=z=>full?x0+(W-p.L*s)/2+z*s:(z<=zv?x0+z*s:x0+half+gap+(z-(p.L-zv))*s);
@@ -311,18 +315,18 @@ function draw(){
    const za=g.zmin,zb=g.zmax;
    dimH(xs,X(za),yt-26,yt-4,yt-4,`${fmt(za,0)}`);
    if(vis(zb))dimH(X(zb),xe,yt-26,yt-4,yt-4,`${fmt(p.L-zb,0)}`);
-   const step=g.gf?p.t*p.nv:p.p;const z2=L0.zs[1];
-   if(z2!==undefined&&vis(z2))dimH(X(L0.zs[0]),X(z2),yt-52,yt-4,yt-4,g.gf?(p.nv>1?`${fmt(step)} (${p.nv}t)`:`t = ${fmt(p.t)}`):`p = ${fmt(p.p,0)}`);
+   const step=g.gf?p.t*gfStride(p):p.p;const z2=L0.zs[1];
+   if(z2!==undefined&&vis(z2))dimH(X(L0.zs[0]),X(z2),yt-52,yt-4,yt-4,g.gf?(gfStride(p)>1?`${fmt(step)} (${gfStride(p)}t)`:`t = ${fmt(p.t)}`):`p = ${fmt(p.p,0)}`);
    const zA=L0.zs[0];
-   if(vis(zA)&&!(p.stag&&!g.gf)){const xa=X(zA);Ln(xa,yt-14,xa,yt-4,'tk');Ln(xa,yb+4,xa,yb+14,'tk');T(xa+9,yt-5,'А',14,'start','font-weight="bold"');T(xa+9,yb+20,'А',14,'start','font-weight="bold"')}
+   if(vis(zA)&&!(p.stag)){const xa=X(zA);Ln(xa,yt-14,xa,yt-4,'tk');Ln(xa,yb+4,xa,yb+14,'tk');T(xa+9,yt-5,'А',14,'start','font-weight="bold"');T(xa+9,yb+20,'А',14,'start','font-weight="bold"')}
  }
  T(xe,yb+70,`Размеры до осей крайних ${g.gf?'щелей':'отверстий'}, мм`,11,'end');
  iso(p,g);
 
  /* ===== Разрез А-А ===== */
  const scx=420,scy=505,RR=100;
- T(scx,352,p.stag&&!g.gf?'Схема по окружности':'А–А',15,'middle','font-weight="bold"');
- if(p.stag&&!g.gf)T(scx,372,'Условно: ряды совмещены',11);
+ T(scx,352,p.stag?'Схема по окружности':'А–А',15,'middle','font-weight="bold"');
+ if(p.stag)T(scx,372,'Условно: ряды совмещены',11);
  let ri,rCut;
  if(!g.gf){const tw=Math.max(7,Math.min(36,p.e/Ro*RR));ri=RR-tw;rCut=RR;
    add(`<path d="M${scx-RR},${scy}a${RR},${RR} 0 1,0 ${2*RR},0a${RR},${RR} 0 1,0 ${-2*RR},0 M${scx-ri},${scy}a${ri},${ri} 0 1,0 ${2*ri},0a${ri},${ri} 0 1,0 ${-2*ri},0" fill="url(#ht)" fill-rule="evenodd" stroke="#000" stroke-width="2"/>`);
@@ -355,7 +359,7 @@ function draw(){
   ['Продольных рядов, шт',g.nSec],
   [g.gf?'Щель l × b, мм':'Ø отверстия, мм',g.gf?holeLbl(p,g):fmt(p.d)],
   g.gf?['Шаг гофры t, мм',fmt(p.t)]:['Шаг вдоль оси p, мм',fmt(p.p,0)],
-  g.gf?['Щели во впадинах',p.nv===1?'в каждой':`каждая ${p.nv}-я`]:['Расположение',p.stag?'шахматное (½p)':'по линиям'],
+  g.gf?['Щели во впадинах',p.stag?`шахм.: ${gfStride(p)}t, сдвиг ${p.nv}t`:(p.nv===1?'в каждой':`каждая ${p.nv}-я`)]:['Расположение',p.stag?'шахматное (½p)':'по линиям'],
   ['Неперфор. концы, мм',`${fmt(g.a1f,0)} / ${fmt(g.a2f,0)}`],
   [g.gf?'Щелей на трубу, шт':'Отверстий на трубу, шт',fmt(g.total,0)],
   [g.gf?'Щелей на 1 м, шт':'Отверстий на 1 м, шт',fmt(g.perM)],
@@ -415,7 +419,7 @@ function iso(p,g){
  const rv=[c1,s1,0],dv=[-s1*c2,c1*c2,s2],uv=[s1*s2,-c1*s2,c2];
  const dot=(a,b)=>a[0]*b[0]+a[1]*b[1]+a[2]*b[2];
  const th0=Math.atan2(dv[1],dv[2]);
- const Ro=g.Dn/2,step=g.gf?p.t*p.nv:p.p;
+ const Ro=g.Dn/2,step=g.gf?p.t*gfStride(p):p.p;
  let Lf,nT=0;
  if(g.gf){nT=Math.max(8,Math.min(60,Math.round(4*g.Dn/p.t)));Lf=nT*p.t}
  else Lf=Math.min(Math.max(3.5*step,3*g.Dn),Math.max(6*g.Dn,1.6*step));
@@ -438,7 +442,7 @@ function iso(p,g){
      if(k)pl(arcV(e1,Ro),'fill="none" stroke="#000" stroke-width=".8"');pl(arcV(e2,Ro),'fill="none" stroke="#000" stroke-width=".8"')}}
  // отверстия
  const H=[];
- if(g.gf){for(let k=1;k<nT;k++)if((k-1)%p.nv===0)g.ang.forEach(a=>H.push([k*p.t,a]))}
+ if(g.gf){g.ang.forEach((a,j)=>{for(let k=1;k<nT;k++)if((k-1)%gfStride(p)===gfPhase(p,j))H.push([k*p.t,a])})}
  else g.ang.forEach((a,j)=>{const sh=p.stag&&j%2?step/2:0;for(let z=step/2+sh;z<=Lf-step*.3;z+=step)H.push([z,a])});
  H.forEach(([z,a])=>{const th=a*Math.PI/180;if(Math.cos(th-th0)<0.08)return;let P=[];
    if(!g.gf){const r=p.d/2;for(let i=0;i<20;i++){const u=i/20*2*Math.PI;P.push(Q(z+r*Math.cos(u),th+r*Math.sin(u)/Ro,Ro))}}
