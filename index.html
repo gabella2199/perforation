@@ -1,0 +1,479 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Схема перфорации трубы</title>
+<style>
+:root{
+  --bg:#eef1f4; --panel:#ffffff; --fg:#17202a; --muted:#5b6775; --line:#d3d9e0;
+  --accent:#1f5fae; --accent-fg:#ffffff; --field:#f7f9fb; --warn:#b4471f;
+  --f-ui:"Segoe UI",system-ui,-apple-system,Roboto,Arial,sans-serif;
+}
+@media (prefers-color-scheme:dark){:root{
+  --bg:#12171d; --panel:#1b222b; --fg:#e6ebf0; --muted:#97a3b0; --line:#2e3844;
+  --accent:#5b9be6; --accent-fg:#0d1520; --field:#141a21; --warn:#f08a5d; color-scheme:dark}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--fg);font-family:var(--f-ui);font-size:14px;padding:16px}
+.wrap{display:grid;grid-template-columns:340px minmax(0,1fr);gap:16px;max-width:1600px;margin:0 auto;align-items:start}
+@media (max-width:900px){.wrap{grid-template-columns:minmax(0,1fr)}}
+h1{font-size:22px;margin:0 0 4px}
+.sub{color:var(--muted);margin:0 0 12px;font-size:13px}
+.panel{background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:14px;display:flex;flex-direction:column;gap:14px}
+.seg{display:grid;grid-template-columns:1fr 1fr;border:1px solid var(--line);border-radius:6px;overflow:hidden}
+.seg label{flex-direction:row;justify-content:center;align-items:center;padding:8px;cursor:pointer;color:var(--fg);font-size:13px;font-weight:600}
+.seg input{width:auto;margin:0 6px 0 0}
+.seg label:has(input:checked){background:var(--accent);color:var(--accent-fg)}
+fieldset{border:0;margin:0;padding:0;display:grid;grid-template-columns:1fr 1fr;gap:8px 10px}
+[hidden]{display:none!important}
+fieldset:disabled{opacity:.4}
+fieldset:disabled input,fieldset:disabled select{cursor:not-allowed}
+legend{font-size:11px;text-transform:uppercase;letter-spacing:.08em;color:var(--accent);font-weight:700;margin-bottom:6px;padding:0}
+label{display:flex;flex-direction:column;gap:3px;font-size:12px;color:var(--muted);min-width:0}
+label.w{grid-column:1/-1}
+input,select,textarea{font:inherit;font-size:14px;color:var(--fg);background:var(--field);border:1px solid var(--line);border-radius:5px;padding:6px 8px;width:100%;font-variant-numeric:tabular-nums}
+textarea{resize:vertical;min-height:84px;font-size:12.5px}
+input:focus-visible,select:focus-visible,textarea:focus-visible,button:focus-visible{outline:2px solid var(--accent);outline-offset:1px}
+.types{display:grid;grid-template-columns:repeat(5,1fr);gap:6px}
+.types label{border:1px solid var(--line);border-radius:6px;padding:4px 2px;align-items:center;cursor:pointer;color:var(--fg);font-weight:600;font-size:12px}
+.types input{position:absolute;opacity:0;pointer-events:none}
+.types label:has(input:checked){border-color:var(--accent);box-shadow:0 0 0 1px var(--accent)}
+.types svg{width:100%;max-width:46px;height:auto}
+.btns{display:flex;flex-wrap:wrap;gap:8px}
+button{font:inherit;font-weight:600;border-radius:6px;padding:8px 12px;cursor:pointer;border:1px solid var(--line);background:var(--field);color:var(--fg)}
+button:disabled{opacity:.45;cursor:not-allowed} input[aria-invalid="true"]{border-color:#c43524;background:#fff0ed;color:#8a2017}
+button.pri{background:var(--accent);color:var(--accent-fg);border-color:var(--accent)}
+.msg{font-size:12px;color:var(--warn);min-height:16px}
+.hint{font-size:11.5px;color:var(--muted);grid-column:1/-1;margin-top:-2px}
+.sheetbox{overflow-x:auto;background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:12px}
+#sheet{display:block;width:100%;min-width:760px;height:auto;background:#fff;box-shadow:0 1px 4px rgba(0,0,0,.18)}
+@page{size:A4 landscape;margin:0}
+@media print{
+  body{padding:0;background:#fff}
+  .wrap{display:block;max-width:none}
+  .wrap>div:first-child{display:none}
+  .sheetbox{border:0;padding:0;background:#fff;overflow:visible}
+  #sheet{width:297mm;height:210mm;min-width:0;box-shadow:none}
+}
+</style>
+</head>
+<body>
+<div class="wrap">
+<div>
+<h1>Схема перфорации трубы</h1>
+<p class="sub">Чертёж и расчёт обновляются сразу. Последние параметры запоминаются в этом браузере.</p>
+<form class="panel" id="f" onsubmit="return false">
+  <div class="seg" role="radiogroup" aria-label="Вид трубы">
+    <label><input type="radio" name="mode" id="mSm" value="sm" checked>Гладкая ПЭ (дрель)</label>
+    <label><input type="radio" name="mode" id="mGf" value="gf">Гофрированная (УШМ)</label>
+  </div>
+
+  <fieldset><legend>Тип перфорации (сечение)</legend>
+    <div class="types w" style="grid-column:1/-1" id="types"></div>
+    <label id="lAlpha">Угол α, ° (40…60)<input id="alpha" type="number" min="10" max="90" value="60"></label>
+    <label id="lCustom" class="w" hidden>Свои углы от верха по часовой, °<input id="cust_ang" value="0, 90, 180, 270"></label>
+  </fieldset>
+
+  <fieldset id="fsSm"><legend>Гладкая труба</legend>
+    <label>Материал<select id="mat"><option>ПЭ 100</option><option>ПЭ 80</option><option>ПЭ 100-RC</option></select></label>
+    <label>Наружный Ø D, мм<input id="D" type="number" min="16" value="110"></label>
+    <label>Стенка e, мм<input id="e" type="number" min="1" step="0.1" value="6.6"></label>
+    <label>Ø отверстия d, мм<input id="d" type="number" min="1" step="0.5" value="10"></label>
+    <label>Шаг вдоль оси p, мм<input id="p" type="number" min="5" value="100"></label>
+    <label>Расположение<select id="stag"><option value="0">По линиям</option><option value="1">Шахматное</option></select></label>
+    <div class="hint">Шахматное: каждая вторая линия отверстий сдвинута вдоль оси на ½ шага.</div>
+  </fieldset>
+
+  <fieldset id="fsGf"><legend>Гофрированная труба</legend>
+    <label>DN/OD, мм<input id="OD" type="number" min="50" value="160"></label>
+    <label>Внутр. Ø ID, мм<input id="ID" type="number" min="40" value="139"></label>
+    <label>Класс<select id="sn"><option>SN4</option><option>SN6</option><option selected>SN8</option><option>SN10</option><option>SN16</option></select></label>
+    <label>Шаг гофры t, мм<input id="t" type="number" min="3" step="0.5" value="20"></label>
+    <label>Длина щели l, мм<input id="sl" type="number" min="3" value="30"></label>
+    <label>Ширина реза b, мм<input id="sb" type="number" min="0.5" step="0.1" value="2.5"></label>
+    <label class="w">Щели во впадинах<select id="nv"><option value="1">в каждой впадине</option><option value="2">через одну (каждая 2-я)</option><option value="3">каждая 3-я</option><option value="4">каждая 4-я</option><option value="5">каждая 5-я</option></select></label>
+  </fieldset>
+
+  <fieldset><legend>Длина и количество</legend>
+    <label>Длина трубы L, мм<input id="L" type="number" min="100" value="6000"></label>
+    <label>Кол-во труб, шт<input id="qty" type="number" min="1" value="10"></label>
+    <label>Неперфорированный конец a₁, мм<input id="a1" type="number" min="0" value="300"></label>
+    <label>Неперфорированный конец a₂, мм<input id="a2" type="number" min="0" value="300"></label>
+    <div class="hint">a₁ и a₂ — от торца трубы до центра крайнего отверстия или щели. Для гофры фактический отступ зависит от положения впадин.</div>
+  </fieldset>
+
+  <fieldset><legend>Штамп</legend>
+    <label class="w">Организация<input id="org" value="ООО «Поставщик»"></label>
+    <label class="w">Заказчик<input id="cust" value="ООО «Заказчик»"></label>
+    <label class="w">Объект<input id="obj" value="Дренажная система"></label>
+    <label>Спецификация №<input id="spec" value="1"></label>
+    <label>Приложение №<input id="app" value="1"></label>
+    <label>Разработал<input id="dev" value=""></label>
+    <label>Проверил<input id="chk" value=""></label>
+    <label class="w">Дата<input id="date" value=""></label>
+    <label class="w">Технические требования<textarea id="notes"></textarea></label>
+    <div class="hint" style="display:flex;justify-content:flex-end"><button type="button" id="bTT" style="padding:4px 8px;font-size:12px">Вернуть текст по умолчанию</button></div>
+  </fieldset>
+
+  <div class="btns">
+    <button class="pri" id="bPdf" type="button">Печать / PDF</button>
+    <button id="bPng" type="button">Скачать PNG</button>
+    <button id="bSvg" type="button">Скачать SVG</button>
+    <button id="bCopy" type="button">Копировать картинку</button>
+  </div>
+  <div class="msg" id="msg" aria-live="polite"></div>
+</form>
+</div>
+<div style="min-width:0">
+  <div class="sheetbox"><svg id="sheet" viewBox="0 0 1188 840" xmlns="http://www.w3.org/2000/svg"></svg></div>
+</div>
+</div>
+
+<script>
+const $=id=>document.getElementById(id);
+const IDS=['alpha','cust_ang','mat','D','e','d','p','stag','OD','ID','sn','t','sl','sb','nv','L','qty','a1','a2','org','cust','obj','spec','app','dev','chk','notes'];
+const TT={
+ sm:`1. Отверстия выполнить сверлением, кромки без заусенцев, стружку из трубы удалить.
+2. Отклонения: шаг вдоль оси ±2 мм, угловое положение ±3°, Ø отверстия ±0,5 мм.
+3. a₁, a₂ — от торцов до центров крайних отверстий.
+4. Положение «ВЕРХ» отмечено на трубе маркером; при укладке ориентировать по метке.`,
+ gf:`1. Прорези выполнить дисковой пилой (УШМ) во впадинах гофры до внутреннего слоя насквозь, без заусенцев.
+2. Отклонения: длина прорези ±2 мм, угловое положение ±3°.
+3. a₁, a₂ — от торцов до центров крайних щелей.
+4. Положение «ВЕРХ» отмечено на трубе маркером; при укладке ориентировать по метке.`};
+const fmt=(v,k=1)=>{const r=Math.round(v*10**k)/10**k;return r.toLocaleString('ru-RU',{maximumFractionDigits:k})};
+const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const norm=a=>{a=((a%360)+360)%360;return a>180?a-360:a};
+
+/* ---------- типы ---------- */
+function angles(type,a,custom){
+  switch(type){
+    case '1':return[-60,60];
+    case '2':return[-60,60,180];
+    case '3':return[-a/2,a/2,-90,90];
+    case '4':return[0,a,-a,180,180-a,180+a];
+    default:{const v=custom.split(/[;,\s]+/).map(parseFloat).filter(x=>isFinite(x));return v.length?v:[0]}
+  }}
+function dimPair(type,a,angs){
+  if(type==='1'||type==='2')return[-60,60,'120°'];
+  if(type==='3')return[-a/2,a/2,fmt(a,0)+'°'];
+  if(type==='4')return[0,a,fmt(a,0)+'°'];
+  const s=[...angs].map(norm).sort((x,y)=>x-y);if(s.length<2)return null;return[s[0],s[1],fmt(s[1]-s[0],0)+'°']}
+const TYPES=[['1','Тип 1'],['2','Тип 2'],['3','Тип 3'],['4','Тип 4'],['c','Свой']];
+$('types').innerHTML=TYPES.map(([v,n],i)=>{
+  const ang=v==='c'?[0,90,180,270]:angles(v,60,'');
+  const dots=ang.map(a=>{const r=a*Math.PI/180;return`<rect x="-3" y="-23" width="6" height="6" fill="var(--panel)" stroke="currentColor" stroke-width="1.2" transform="rotate(${a})"/>`}).join('');
+  return`<label title="${n}"><input type="radio" name="type" value="${v}" ${i===0?'checked':''}><svg viewBox="-26 -26 52 52"><circle r="20" fill="none" stroke="currentColor" stroke-width="4"/>${dots}</svg>${v==='c'?'Свой':v}</label>`}).join('');
+
+/* ---------- ввод ---------- */
+let notesDirty=false;
+function P(){const g=k=>$(k).value,n=k=>Number(String(g(k)).trim().replace(',','.'));
+ const mode=$('mGf').checked?'gf':'sm';const type=document.querySelector('input[name=type]:checked').value;
+ return{mode,type,alpha:n('alpha'),custom:g('cust_ang'),mat:g('mat'),D:n('D'),e:n('e'),d:n('d'),p:n('p'),stag:g('stag')==='1',
+  OD:n('OD'),ID:n('ID'),sn:g('sn'),t:n('t'),sl:n('sl'),sb:n('sb'),nv:n('nv'),
+  L:n('L'),qty:n('qty'),a1:n('a1'),a2:n('a2'),
+  org:g('org'),cust:g('cust'),obj:g('obj'),spec:g('spec'),app:g('app'),dev:g('dev'),chk:g('chk'),date:g('date'),notes:g('notes')}}
+
+/* ---------- геометрия и расчёт ---------- */
+function G(p){
+ const gf=p.mode==='gf';
+ const ang=angles(p.type,p.alpha,p.custom).map(norm);
+ const uniq=[...new Set(ang.map(a=>Math.round(a*100)/100))].sort((x,y)=>x-y);
+ const zEnd=p.L-p.a2;let lines;
+ if(!gf){
+   lines=uniq.map((a,j)=>{const sh=p.stag&&j%2?p.p/2:0;const zs=[];for(let z=p.a1+sh;z<=zEnd+1e-6;z+=p.p)zs.push(z);return{a,zs}});
+ }else{
+   const v=[];for(let k=1;k*p.t<=p.L-p.t/2;k++){const z=k*p.t;if(z>=p.a1-1e-6&&z<=zEnd+1e-6)v.push(z)}
+   const zs=v.filter((_,i)=>i%p.nv===0);lines=uniq.map(a=>({a,zs}));
+ }
+ const Dn=gf?p.OD:p.D;
+ const hl=gf?p.sb:p.d, hv=gf?p.sl:p.d;            // размер вдоль оси / по окружности
+ const A=gf?p.sl*p.sb:Math.PI*p.d*p.d/4;           // мм²
+ const all=lines.flatMap(l=>l.zs);const total=all.length;
+ const zmin=all.length?Math.min(...all):0,zmax=all.length?Math.max(...all):0;
+ const zone=all.length?zmax-zmin+hl:0;
+ const nSec=uniq.length;
+ const perM=total/(p.L/1000);
+ return{gf,ang:uniq,lines,Dn,hl,hv,A,total,zmin,zmax,zone,nSec,perM,
+   areaM:perM*A/100,poro:zone>0?total*A/(Math.PI*Dn*zone)*100:0,
+   a1f:all.length?zmin:p.a1,a2f:all.length?p.L-zmax:p.a2,
+   rows:lines[0]?lines[0].zs.length:0,sdr:p.D/p.e,
+   pair:dimPair(p.type,p.alpha,uniq)}}
+
+
+let inputErrors=[], layoutErrors=[];
+function validate(p){
+ const errors=[];document.querySelectorAll('[aria-invalid]').forEach(el=>el.removeAttribute('aria-invalid'));
+ const fail=(ids,message)=>{errors.push(message);ids.forEach(id=>$(id).setAttribute('aria-invalid','true'))};
+ const fields=['L','qty','a1','a2',...(p.mode==='gf'?['OD','ID','t','sl','sb','nv']:['D','e','d','p'])];
+ if(p.type==='3'||p.type==='4')fields.push('alpha');
+ fields.forEach(id=>{const el=$(id),v=Number(el.value.replace(',','.'));if(!el.value.trim()||!Number.isFinite(v)||v<Number(el.min||0)||(id==='qty'&&!Number.isInteger(v)))fail([id],'Проверь поле «'+el.parentElement.firstChild.textContent.trim()+'».')});
+ if(errors.length)return errors;
+ if(p.a1+p.a2>p.L)fail(['a1','a2','L'],'Сумма неперфорированных концов превышает длину трубы.');
+ if(p.mode==='sm'){
+ if(2*p.e>=p.D)fail(['e','D'],'Стенка должна быть меньше половины наружного диаметра.');
+ if(p.d>=p.D)fail(['d','D'],'Диаметр отверстия должен быть меньше диаметра трубы.');
+ if(p.d>=p.p)fail(['d','p'],'Отверстия одного ряда касаются или пересекаются: увеличь шаг.');
+ }else{
+ if(p.ID>=p.OD)fail(['ID','OD'],'Внутренний диаметр должен быть меньше наружного.');
+ if(p.sb>=p.t*p.nv)fail(['sb','t'],'Ширина реза должна быть меньше шага между щелями.');
+ }
+ if(p.type==='c'){
+ const tokens=p.custom.trim().split(/[;,\s]+/);
+ if(!p.custom.trim()||tokens.some(v=>!Number.isFinite(Number(v))))fail(['cust_ang'],'Укажи углы числами, разделяя их пробелами или точкой с запятой.');
+ }
+ if(errors.length)return errors;
+ const aa=[...new Set(angles(p.type,p.alpha,p.custom).map(norm))].sort((a,b)=>a-b);
+ const width=p.mode==='gf'?p.sl:p.d;
+ const radius=p.mode==='gf'?p.ID/2:p.D/2;
+ if(width>=2*Math.PI*radius)fail([p.mode==='gf'?'sl':'d'],'Размер отверстия по окружности слишком велик.');
+ for(let i=0;i<aa.length;i++)for(let j=i+1;j<aa.length;j++){
+ let da=Math.abs(aa[i]-aa[j]);da=Math.min(da,360-da)*Math.PI/180;
+ const circum=p.mode==='gf'?radius*da:2*radius*Math.sin(da/2);
+ const dz=p.mode==='sm'&&p.stag&&(i%2!==j%2)?p.p/2:0;
+ if((p.mode==='gf'&&circum<=width)||(p.mode==='sm'&&Math.hypot(circum,dz)<=width))fail([p.mode==='gf'?'sl':'d',...(p.type==='c'?['cust_ang']:[])],'Отверстия соседних рядов касаются или пересекаются. Проверь углы и размеры.');
+ }
+ const half=p.mode==='gf'?p.sb/2:p.d/2;
+ if(p.mode==='sm'&&p.a1<half)fail(['a1'],'Первое отверстие выходит за левый торец трубы.');
+ const step=p.mode==='gf'?p.t*p.nv:p.p;
+ if(p.L/step*aa.length>20000)fail(['L',p.mode==='gf'?'t':'p'],'Слишком много отверстий для отображения: увеличь шаг или уменьши длину.');
+ return [...new Set(errors)];
+}
+function exportState(){
+ const blocked=inputErrors.length||layoutErrors.length;
+ ['bPdf','bPng','bSvg','bCopy'].forEach(id=>$(id).disabled=!!blocked);
+}
+
+/* ---------- SVG ---------- */
+let o;const add=s=>o.push(s);
+const T=(x,y,t,sz=13,anc='middle',ext='')=>add(`<text x="${x}" y="${y}" font-size="${sz}" text-anchor="${anc}" ${ext}>${esc(t)}</text>`);
+const Ln=(x1,y1,x2,y2,c='th')=>add(`<line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" class="${c}"/>`);
+function dimH(x1,x2,y,yo1,yo2,t){const dn=y>yo1?-1:1;Ln(x1,yo1,x1,y-4*dn,'dm');Ln(x2,yo2,x2,y-4*dn,'dm');
+ add(`<line x1="${x1}" y1="${y}" x2="${x2}" y2="${y}" class="dm" marker-start="url(#ar)" marker-end="url(#ar)"/>`);
+ const w=Math.abs(x2-x1);if(w<t.length*6.5+8)T(Math.max(x1,x2)+5,y-4,t,12,'start');else T((x1+x2)/2,y-4,t,12)}
+function dimV(x,y1,y2,xo,t){Ln(xo,y1,x-4,y1,'dm');Ln(xo,y2,x-4,y2,'dm');
+ add(`<line x1="${x}" y1="${y1}" x2="${x}" y2="${y2}" class="dm" marker-start="url(#ar)" marker-end="url(#ar)"/>`);
+ add(`<text x="${x-5}" y="${(y1+y2)/2}" font-size="12" text-anchor="middle" transform="rotate(-90 ${x-5} ${(y1+y2)/2})">${esc(t)}</text>`)}
+const holeLbl=(p,g)=>g.gf?`${fmt(p.sl)}×${fmt(p.sb)}`:`Ø${fmt(p.d)}`;
+const angList=g=>g.ang.map(a=>(a+360)%360).sort((x,y)=>x-y).map(a=>fmt(a,1)+'°').join(', ');
+const pipeName=(p,g)=>g.gf?`Труба гофрированная ПЭ DN/OD ${fmt(p.OD,0)} ${p.sn}`:`Труба ${p.mat} SDR ${fmt(g.sdr)} Ø${fmt(p.D)}×${fmt(p.e)}`;
+
+function draw(){
+ const p=P();inputErrors=validate(p);layoutErrors=[];
+ if(inputErrors.length){$('msg').textContent=inputErrors.join(' ');$('sheet').innerHTML='<rect width="1188" height="840" fill="white"/><text x="80" y="100" font-size="24">Исправь отмеченные параметры — расчёт приостановлен.</text>';exportState();return}
+ const g=G(p);o=[];
+ if(!g.total)inputErrors.push('В заданном участке нет отверстий. Проверь длину, отступы и шаг.');
+ if(g.total&&(g.zmin-g.hl/2<0||g.zmax+g.hl/2>p.L))inputErrors.push('Крайнее отверстие выходит за торец трубы. Увеличь отступ.');
+ try{const s={mode:p.mode,type:p.type};IDS.forEach(k=>s[k]=$(k).value);s.notesDirty=notesDirty;localStorage.setItem('perf2',JSON.stringify(s))}catch(e){}
+ add(`<defs><marker id="ar" viewBox="0 0 10 10" refX="10" refY="5" markerWidth="9" markerHeight="9" orient="auto-start-reverse"><path d="M0,2 L10,5 L0,8 z" fill="#000"/></marker>
+ <pattern id="ht" width="7" height="7" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="7" height="7" fill="#fff"/><line x1="0" y1="0" x2="0" y2="7" stroke="#000" stroke-width="1"/></pattern></defs>
+ <style>text{font-family:Arial,"Liberation Sans",sans-serif;fill:#000}.tk{stroke:#000;stroke-width:2.2;fill:none}.th{stroke:#000;stroke-width:1;fill:none}.dm{stroke:#000;stroke-width:.8;fill:none}.ax{stroke:#000;stroke-width:.8;stroke-dasharray:22 4 3 4;fill:none}.hd{stroke:#000;stroke-width:1.1;fill:#fff}.sl{fill:#000;stroke:none}.ds{stroke:#000;stroke-width:.9;stroke-dasharray:5 3;fill:none}</style>
+ <rect width="1188" height="840" fill="#fff"/><rect x="80" y="20" width="1088" height="800" class="tk"/>`);
+
+ /* ===== Вид сбоку ===== */
+ const W=440,x0=170,cy=172,Ro=g.Dn/2,stp=g.gf?p.t*p.nv:p.p;
+ const s=Math.max(50/g.Dn,Math.min(120/g.Dn,4,(W-34)/2/(Math.max(p.a1,p.a2)+3.6*stp)));
+ const full=p.L*s<=W;const gap=34,half=(W-gap)/2,zv=half/s;
+ const X=z=>full?x0+(W-p.L*s)/2+z*s:(z<=zv?x0+z*s:x0+half+gap+(z-(p.L-zv))*s);
+ const vis=z=>full||(z>=0&&z<=zv)||(z>=p.L-zv&&z<=p.L);
+ const xs=X(0),xe=X(p.L),yt=cy-Ro*s,yb=cy+Ro*s;
+ T(92,42,'Вид сбоку',15,'start','font-weight="bold"');
+ const wav=(x,y1,y2)=>{const h=y2-y1;return`M${x},${y1-3} C${x+8},${y1+h*.25} ${x-8},${y1+h*.5} ${x},${y1+h*.5} S${x-8},${y1+h*.9} ${x},${y2+3}`};
+ const segs=full?[[0,p.L]]:[[0,zv],[p.L-zv,p.L]];
+ if(!g.gf){
+   segs.forEach(([z1,z2],i)=>{const a=X(z1),b=X(z2);
+     add(`<path d="M${b},${yt} L${a},${yt} M${a},${yb} L${b},${yb}" class="tk"/>`);
+     if(i===0)Ln(a,yt,a,yb,'tk');if(i===segs.length-1)Ln(b,yt,b,yb,'tk');
+     const ei=p.e*s;if(ei>2){Ln(a,yt+ei,b,yt+ei,'ds');Ln(a,yb-ei,b,yb-ei,'ds')}});
+ }else{
+   const Rv=Math.min(Ro-1,p.ID/2+Math.max(1.5,(p.OD-p.ID)*.12));const yvt=cy-Rv*s,yvb=cy+Rv*s;const gv=.35*p.t;
+   segs.forEach(([z1,z2],i)=>{
+     // гребни
+     for(let k=0;k*p.t<z2+p.t;k++){let c1=k*p.t+gv/2,c2=(k+1)*p.t-gv/2;if(k===0)c1=0;c1=Math.max(c1,z1);c2=Math.min(c2,z2,p.L);if(c2<=c1)continue;
+       const a=X(c1),b=X(c2);add(`<rect x="${a}" y="${yt}" width="${b-a}" height="${yb-yt}" class="th" stroke-width="1.3"/>`)}
+     // впадины
+     Ln(X(z1),yvt,X(z2),yvt,'th');Ln(X(z1),yvb,X(z2),yvb,'th');
+     if(i===0)Ln(X(z1),yvt,X(z1),yvb,'tk');if(i===segs.length-1)Ln(X(z2),yt,X(z2),yb,'tk');});
+ }
+ if(!full){segs.forEach(([z1,z2],i)=>{const x=i===0?X(z2):X(z1);add(`<path d="${wav(x,yt,yb)}" fill="#fff" stroke="#000" stroke-width="1"/>`)});}
+ Ln(xs-20,cy,full?xe+20:X(zv)+6,cy,'ax');if(!full)Ln(X(p.L-zv)-6,cy,xe+20,cy,'ax');
+ // отверстия
+ const Rh=g.gf?Math.min(Ro-1,p.ID/2+Math.max(1.5,(p.OD-p.ID)*.12)):Ro;
+ g.lines.forEach(l=>{const th=l.a*Math.PI/180,sn=Math.sin(th);if(sn<-0.02)return;const y=cy-Rh*s*Math.cos(th);
+   l.zs.forEach(z=>{if(!vis(z))return;const x=X(z);
+     if(!g.gf)add(`<ellipse cx="${x}" cy="${y}" rx="${Math.max(1.4,p.d/2*s)}" ry="${Math.max(1.4,p.d/2*s*Math.abs(sn))}" class="hd"/>`);
+     else{const w=Math.max(1.8,p.sb*s),h=Math.max(1.6,p.sl*s*Math.abs(sn));add(`<rect x="${x-w/2}" y="${y-h/2}" width="${w}" height="${h}" class="sl"/>`)}})});
+ // размеры
+ dimV(xs-36,yt,yb,xs-4,g.gf?`DN/OD ${fmt(p.OD,0)}`:`Ø${fmt(p.D)}`);
+ dimH(xs,xe,yb+46,yb+4,yb+4,`L = ${fmt(p.L,0)}`);
+ const L0=g.lines[0];
+ if(L0&&L0.zs.length){
+   const za=g.zmin,zb=g.zmax;
+   dimH(xs,X(za),yt-26,yt-4,yt-4,`${fmt(za,0)}`);
+   if(vis(zb))dimH(X(zb),xe,yt-26,yt-4,yt-4,`${fmt(p.L-zb,0)}`);
+   const step=g.gf?p.t*p.nv:p.p;const z2=L0.zs[1];
+   if(z2!==undefined&&vis(z2))dimH(X(L0.zs[0]),X(z2),yt-52,yt-4,yt-4,g.gf?(p.nv>1?`${fmt(step)} (${p.nv}t)`:`t = ${fmt(p.t)}`):`p = ${fmt(p.p,0)}`);
+   const zA=L0.zs[0];
+   if(vis(zA)&&!(p.stag&&!g.gf)){const xa=X(zA);Ln(xa,yt-14,xa,yt-4,'tk');Ln(xa,yb+4,xa,yb+14,'tk');T(xa+9,yt-5,'А',14,'start','font-weight="bold"');T(xa+9,yb+20,'А',14,'start','font-weight="bold"')}
+ }
+ T(xe,yb+70,`Размеры до осей крайних ${g.gf?'щелей':'отверстий'}, мм`,11,'end');
+ iso(p,g);
+
+ /* ===== Разрез А-А ===== */
+ const scx=420,scy=505,RR=100;
+ T(scx,352,p.stag&&!g.gf?'Схема по окружности':'А–А',15,'middle','font-weight="bold"');
+ if(p.stag&&!g.gf)T(scx,372,'Условно: ряды совмещены',11);
+ let ri,rCut;
+ if(!g.gf){const tw=Math.max(7,Math.min(36,p.e/Ro*RR));ri=RR-tw;rCut=RR;
+   add(`<path d="M${scx-RR},${scy}a${RR},${RR} 0 1,0 ${2*RR},0a${RR},${RR} 0 1,0 ${-2*RR},0 M${scx-ri},${scy}a${ri},${ri} 0 1,0 ${2*ri},0a${ri},${ri} 0 1,0 ${-2*ri},0" fill="url(#ht)" fill-rule="evenodd" stroke="#000" stroke-width="2"/>`);
+ }else{const rv=RR*Math.min(.97,(p.ID/2+Math.max(1.5,(p.OD-p.ID)*.12))/Ro);ri=Math.min(rv-5,RR*(p.ID/2)/Ro);rCut=rv;
+   add(`<circle cx="${scx}" cy="${scy}" r="${RR}" class="th" stroke-width="1.6"/>`);
+   add(`<path d="M${scx-rv},${scy}a${rv},${rv} 0 1,0 ${2*rv},0a${rv},${rv} 0 1,0 ${-2*rv},0 M${scx-ri},${scy}a${ri},${ri} 0 1,0 ${2*ri},0a${ri},${ri} 0 1,0 ${-2*ri},0" fill="url(#ht)" fill-rule="evenodd" stroke="#000" stroke-width="2"/>`);}
+ Ln(scx-RR-16,scy,scx+RR+16,scy,'ax');Ln(scx,scy-RR-16,scx,scy+RR+16,'ax');
+ const pt=(r,a)=>[scx+r*Math.sin(a*Math.PI/180),scy-r*Math.cos(a*Math.PI/180)];
+ const hw=Math.max(5,Math.min(34,g.hv/g.Dn*2*RR));
+ g.ang.forEach((a,j)=>{const r=a*Math.PI/180,ca=Math.cos(r),sa=Math.sin(r),dx=ca*hw/2,dy=sa*hw/2;
+   const[x1,y1]=pt(ri-1,a),[x2,y2]=pt(rCut+1,a);
+   add(`<polygon points="${x1-dx},${y1-dy} ${x2-dx},${y2-dy} ${x2+dx},${y2+dy} ${x1+dx},${y1+dy}" fill="#fff" stroke="none"/>`);
+   Ln(x1-dx,y1-dy,x2-dx,y2-dy,'th');Ln(x1+dx,y1+dy,x2+dx,y2+dy,'th');
+   const[cx1,cy1]=pt(0,a),[cx2,cy2]=pt(RR+14,a);add(`<line x1="${cx1}" y1="${cy1}" x2="${cx2}" y2="${cy2}" class="ax"/>`);
+  });
+ if(g.pair){const[a0,a1,lab]=g.pair;const rA=ri*.6;const[p1x,p1y]=pt(rA,a0),[p2x,p2y]=pt(rA,a1);
+   add(`<path d="M${p1x},${p1y} A${rA},${rA} 0 ${a1-a0>180?1:0},1 ${p2x},${p2y}" class="dm" marker-start="url(#ar)" marker-end="url(#ar)"/>`);
+   const[mx,my]=pt(rA+15,(a0+a1)/2);T(mx,my+4,lab,13)}
+ // ВЕРХ
+ add(`<path d="M${scx},${scy-RR-30} l-6,10 h12 z" fill="#000"/>`);T(scx+10,scy-RR-21,'ВЕРХ',11,'start','font-weight="bold"');
+ T(scx,scy+RR+30,`${g.nSec} продольных рядов; углы от верха по часовой:`,11.5);
+ T(scx,scy+RR+45,angList(g),11.5);
+
+ /* ===== Таблица ===== */
+ const tx=770,ty=382,tw2=390,rh=17.6;T(tx+tw2/2,ty,'Параметры перфорации',15,'middle','font-weight="bold"');
+ const typeName=p.type==='c'?'свой':`Тип ${p.type}`;
+ const R=[
+  ['Труба',g.gf?`гофр. ПЭ DN/OD ${fmt(p.OD,0)} ${p.sn}`:`${p.mat} SDR ${fmt(g.sdr)} Ø${fmt(p.D)}×${fmt(p.e)}`],['Длина трубы L, мм',fmt(p.L,0)],['Количество труб, шт',p.qty],
+  ['Тип перфорации',`${typeName}${p.type==='3'||p.type==='4'?`, α = ${fmt(p.alpha,0)}°`:''}`],
+  ['Продольных рядов, шт',g.nSec],
+  [g.gf?'Щель l × b, мм':'Ø отверстия, мм',g.gf?holeLbl(p,g):fmt(p.d)],
+  g.gf?['Шаг гофры t, мм',fmt(p.t)]:['Шаг вдоль оси p, мм',fmt(p.p,0)],
+  g.gf?['Щели во впадинах',p.nv===1?'в каждой':`каждая ${p.nv}-я`]:['Расположение',p.stag?'шахматное (½p)':'по линиям'],
+  ['Неперфор. концы, мм',`${fmt(g.a1f,0)} / ${fmt(g.a2f,0)}`],
+  [g.gf?'Щелей на трубу, шт':'Отверстий на трубу, шт',fmt(g.total,0)],
+  [g.gf?'Щелей на 1 м, шт':'Отверстий на 1 м, шт',fmt(g.perM)],
+  ['Площадь водоприёма, см²/м',fmt(g.areaM)],
+  ['Скважность зоны перф., %',fmt(g.poro,2)],
+  [g.gf?'Всего щелей в партии, шт':'Всего отверстий в партии, шт',fmt(g.total*p.qty,0)]];
+ const y0=ty+10;add(`<rect x="${tx}" y="${y0}" width="${tw2}" height="${rh*R.length}" class="tk"/>`);Ln(tx+178,y0,tx+178,y0+rh*R.length);
+ R.forEach((r,i)=>{const y=y0+i*rh;if(i)Ln(tx,y,tx+tw2,y);T(tx+6,y+13,r[0],11.5,'start');{const v=String(r[1]);T(tx+184,y+13,v,Math.min(11.5,182/(v.length*.58)),'start','font-weight="bold"')}});
+
+ /* ===== ТТ ===== */
+ T(92,690,'Технические требования',13,'start','font-weight="bold"');
+ add('<g id="notesText"></g>');
+
+ /* ===== Штамп ===== */
+ const bx=518,by=680,bw=650,bh=140;add(`<rect x="${bx}" y="${by}" width="${bw}" height="${bh}" fill="#fff" class="tk"/>`);
+ const c1=bx+250,c2=bx+520;Ln(c1,by,c1,by+bh,'tk');Ln(c2,by+56,c2,by+bh,'tk');Ln(c1,by+56,bx+bw,by+56,'tk');Ln(c2,by+84,bx+bw,by+84);Ln(c2,by+112,bx+bw,by+112);
+ [['Заказчик',p.cust],['Объект',p.obj],['Спецификация №',p.spec],['Приложение №',p.app],['Разработал',p.dev],['Проверил',p.chk],['Дата',p.date]]
+ .forEach((r,i)=>{const y=by+i*20;if(i)Ln(bx,y,c1,y);Ln(bx+104,y,bx+104,y+20);T(bx+5,y+14,r[0],11,'start');T(bx+109,y+14,String(r[1]),11,'start','font-weight="bold" data-fit="135"')});
+ const nm=pipeName(p,g);T((c1+bx+bw)/2,by+24,nm,nm.length>36?13:15,'middle','font-weight="bold" data-fit="382"');
+ T((c1+bx+bw)/2,by+44,`перфорированная, L = ${fmt(p.L,0)} мм, ${p.type==='c'?'перф. по схеме':'перф. тип '+p.type}`,12.5);
+ T((c1+c2)/2,by+90,'Схема перфорации',18,'middle','font-weight="bold"');
+ T((c1+c2)/2,by+118,String(p.org),13,'middle','data-fit="250"');
+ T(c2+8,by+75,'Масштаб',11,'start');T(bx+bw-8,by+75,'б/м',12,'end','font-weight="bold"');
+ T(c2+8,by+103,'Лист / листов',11,'start');T(bx+bw-8,by+103,'1 / 1',12,'end','font-weight="bold"');
+ T(c2+8,by+131,'Кол-во, шт',11,'start');T(bx+bw-8,by+131,p.qty,12,'end','font-weight="bold"');
+
+ $('sheet').innerHTML=o.join('');
+ const w=[];if(!g.total)w.push('Нет ни одного отверстия: проверьте длину, a₁, a₂ и шаг.');
+ if((p.type==='3'||p.type==='4')&&(p.alpha<40||p.alpha>60))w.push('α вне диапазона 40…60° типовой схемы.');
+ if(g.gf&&p.ID>=p.OD)w.push('Внутренний Ø должен быть меньше DN/OD.');
+ if(g.gf&&p.sl>Math.PI*p.ID/g.nSec*0.6)w.push('Щели слишком длинные для такого числа щелей в сечении.');
+ // Real font metrics: wrap notes and fit stamp without silently dropping text.
+ const measure=document.createElementNS('http://www.w3.org/2000/svg','text');
+ measure.setAttribute('font-size','10.5');$('sheet').appendChild(measure);
+ const wrapped=[];
+ for(const line of p.notes.split('\n')){
+ let part='';for(const ch of line){measure.textContent=part+ch;if(measure.getComputedTextLength()>410&&part){wrapped.push(part);part=ch}else part+=ch}wrapped.push(part);
+ }
+ measure.remove();
+ if(wrapped.length>8)layoutErrors.push('Технические требования не помещаются на лист: сократи текст (не более 8 строк после переноса).');
+ $('notesText').innerHTML=wrapped.slice(0,8).map((line,i)=>`<text x="92" y="${707+i*13.5}" font-size="10.5">${esc(line)}</text>`).join('');
+ $('sheet').querySelectorAll('text[data-fit]').forEach(el=>{
+ const max=Number(el.dataset.fit),size=Number(el.getAttribute('font-size')),width=el.getComputedTextLength();
+ if(width>max){const fitted=size*max/width;if(fitted<8)layoutErrors.push('Текст штампа слишком длинный: сократи заказчика, объект или организацию.');else el.setAttribute('font-size',fitted.toFixed(2))}
+ });
+ $('msg').textContent=[...inputErrors,...layoutErrors,...w].join(' ');exportState();
+}
+
+
+/* ---------- аксонометрия фрагмента ---------- */
+function hull(P){P=P.slice().sort((a,b)=>a[0]-b[0]||a[1]-b[1]);const cr=(o,a,b)=>(a[0]-o[0])*(b[1]-o[1])-(a[1]-o[1])*(b[0]-o[0]);
+ const lo=[],hi=[];for(const q of P){while(lo.length>1&&cr(lo[lo.length-2],lo[lo.length-1],q)<=0)lo.pop();lo.push(q)}
+ for(const q of P.slice().reverse()){while(hi.length>1&&cr(hi[hi.length-2],hi[hi.length-1],q)<=0)hi.pop();hi.push(q)}
+ return lo.slice(0,-1).concat(hi.slice(0,-1))}
+function iso(p,g){
+ const ps=35*Math.PI/180,ph=24*Math.PI/180,c1=Math.cos(ps),s1=Math.sin(ps),c2=Math.cos(ph),s2=Math.sin(ph);
+ const rv=[c1,s1,0],dv=[-s1*c2,c1*c2,s2],uv=[s1*s2,-c1*s2,c2];
+ const dot=(a,b)=>a[0]*b[0]+a[1]*b[1]+a[2]*b[2];
+ const th0=Math.atan2(dv[1],dv[2]);
+ const Ro=g.Dn/2,step=g.gf?p.t*p.nv:p.p;
+ let Lf,nT=0;
+ if(g.gf){nT=Math.max(8,Math.min(60,Math.round(4*g.Dn/p.t)));Lf=nT*p.t}
+ else Lf=Math.min(Math.max(3.5*step,3*g.Dn),Math.max(6*g.Dn,1.6*step));
+ const raw=(z,th,R)=>{const q=[z,R*Math.sin(th),R*Math.cos(th)];return[dot(q,rv),-dot(q,uv)]};
+ const B=[660,1150,66,318];let pts=[];for(let i=0;i<64;i++){const t=i/64*2*Math.PI;pts.push(raw(0,t,Ro),raw(Lf,t,Ro))}
+ const xs=pts.map(q=>q[0]),ys=pts.map(q=>q[1]),mnx=Math.min(...xs),mxx=Math.max(...xs),mny=Math.min(...ys),mxy=Math.max(...ys);
+ const S=Math.min((B[1]-B[0])/(mxx-mnx),(B[3]-B[2])/(mxy-mny));
+ const ox=(B[0]+B[1])/2-S*(mnx+mxx)/2,oy=(B[2]+B[3])/2-S*(mny+mxy)/2;
+ const Q=(z,th,R)=>{const[a,b]=raw(z,th,R);return[ox+S*a,oy+S*b]};
+ const pstr=a=>a.map(q=>q[0].toFixed(1)+','+q[1].toFixed(1)).join(' ');
+ const poly=(a,at)=>add(`<polygon points="${pstr(a)}" ${at}/>`),pl=(a,at)=>add(`<polyline points="${pstr(a)}" ${at}/>`);
+ const ell=(z,R,n=72)=>Array.from({length:n},(_,i)=>Q(z,i/n*2*Math.PI,R));
+ const arcV=(z,R,n=36)=>Array.from({length:n+1},(_,i)=>Q(z,th0-Math.PI/2+i/n*Math.PI,R));
+ T(B[0]-4,42,'Общий вид (фрагмент перфорированного участка, б/м)',15,'start','font-weight="bold"');
+ const a0=Q(-.12*Lf,0,0),a1=Q(1.1*Lf,0,0);
+ poly(hull(ell(0,Ro).concat(ell(Lf,Ro))),'fill="#fff" stroke="#000" stroke-width="2"');
+ if(g.gf){const gv=.35*p.t;
+   for(let k=0;k<nT;k++){const e1=k?k*p.t+gv/2:0,e2=(k+1)*p.t-gv/2;
+     if(k<nT-1)poly(arcV(e2,Ro).concat(arcV((k+1)*p.t+gv/2,Ro).reverse()),'fill="#d4d4d4" stroke="none"');
+     if(k)pl(arcV(e1,Ro),'fill="none" stroke="#000" stroke-width=".8"');pl(arcV(e2,Ro),'fill="none" stroke="#000" stroke-width=".8"')}}
+ // отверстия
+ const H=[];
+ if(g.gf){for(let k=1;k<nT;k++)if((k-1)%p.nv===0)g.ang.forEach(a=>H.push([k*p.t,a]))}
+ else g.ang.forEach((a,j)=>{const sh=p.stag&&j%2?step/2:0;for(let z=step/2+sh;z<=Lf-step*.3;z+=step)H.push([z,a])});
+ H.forEach(([z,a])=>{const th=a*Math.PI/180;if(Math.cos(th-th0)<0.08)return;let P=[];
+   if(!g.gf){const r=p.d/2;for(let i=0;i<20;i++){const u=i/20*2*Math.PI;P.push(Q(z+r*Math.cos(u),th+r*Math.sin(u)/Ro,Ro))}}
+   else{const hb=p.sb/2,ha=p.sl/2/Ro;for(let i=0;i<=8;i++)P.push(Q(z-hb,th-ha+i/8*2*ha,Ro));for(let i=8;i>=0;i--)P.push(Q(z+hb,th-ha+i/8*2*ha,Ro))}
+   poly(P,'fill="#111" stroke="#000" stroke-width=".4"')});
+ // торец
+ const Ri=g.gf?p.ID/2:Math.max(1,Ro-p.e);
+ poly(ell(0,Ro),'fill="#fff" stroke="#000" stroke-width="2"');poly(ell(0,Ri),'fill="#cfcfcf" stroke="#000" stroke-width="1.2"');
+ add(`<line x1="${a0[0]}" y1="${a0[1]}" x2="${a1[0]}" y2="${a1[1]}" class="ax"/>`);
+ const tp=Q(0,0,Ro);add(`<path d="M${tp[0]},${tp[1]-30} l-6,10 h12 z" fill="#000"/>`);Ln(tp[0],tp[1]-20,tp[0],tp[1]-4,'th');
+ T(tp[0]+10,tp[1]-21,'ВЕРХ',11,'start','font-weight="bold"');
+}
+/* ---------- UI ---------- */
+function ui(){const gf=$('mGf').checked,t=document.querySelector('input[name=type]:checked').value;
+ $('fsSm').disabled=gf;$('fsGf').disabled=!gf;$('lAlpha').hidden=!(t==='3'||t==='4');$('lCustom').hidden=t!=='c';
+ if(!notesDirty)$('notes').value=TT[gf?'gf':'sm']}
+(function init(){
+ $('date').value=new Date().toLocaleDateString('ru-RU');
+ try{const s=JSON.parse(localStorage.getItem('perf2')||'null');if(s){IDS.forEach(k=>{if(s[k]!=null)$(k).value=s[k]});
+   if(s.mode==='gf')$('mGf').checked=true;const r=document.querySelector(`input[name=type][value="${s.type}"]`);if(r)r.checked=true;notesDirty=!!s.notesDirty}}catch(e){}
+ ui();draw()})();
+$('f').addEventListener('input',e=>{if(e.target.id==='notes')notesDirty=true;ui();draw()});
+$('bTT').onclick=()=>{notesDirty=false;ui();draw()};
+
+/* ---------- вывод ---------- */
+const svgText=()=>'<?xml version="1.0" encoding="UTF-8"?>\n'+new XMLSerializer().serializeToString($('sheet')).replace('<svg ','<svg width="297mm" height="210mm" ');
+function fname(ext){const p=P(),g=G(p);return(`Перфорация_${g.gf?'гофра_'+fmt(p.OD,0):'ПЭ_'+fmt(p.D,0)+'x'+fmt(p.e)}_тип${p.type}_спец${p.spec}`).replace(/[\\/:*?"<>|\s]+/g,'_')+'.'+ext}
+function save(blob,name){const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=name;document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},1000)}
+function pngBlob(scale=3){return new Promise((res,rej)=>{const img=new Image();
+ img.onload=()=>{const cv=document.createElement('canvas');cv.width=1188*scale;cv.height=840*scale;const c=cv.getContext('2d');c.fillStyle='#fff';c.fillRect(0,0,cv.width,cv.height);c.drawImage(img,0,0,cv.width,cv.height);cv.toBlob(b=>b?res(b):rej(new Error('png')),'image/png')};
+ img.onerror=rej;img.src='data:image/svg+xml;charset=utf-8,'+encodeURIComponent(svgText())})}
+$('bSvg').onclick=()=>save(new Blob([svgText()],{type:'image/svg+xml'}),fname('svg'));
+$('bPng').onclick=()=>pngBlob().then(b=>save(b,fname('png'))).catch(()=>$('msg').textContent='Не удалось создать PNG — используйте SVG или PDF.');
+$('bPdf').onclick=()=>window.print();
+$('bCopy').onclick=()=>{try{navigator.clipboard.write([new ClipboardItem({'image/png':pngBlob()})]).then(()=>$('msg').textContent='Картинка скопирована — Ctrl+V в спецификацию.',()=>$('msg').textContent='Буфер недоступен — используйте «Скачать PNG».')}catch(e){$('msg').textContent='Буфер недоступен — используйте «Скачать PNG».'}};
+</script>
+</body>
+</html>
